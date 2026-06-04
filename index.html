@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Gilles Express</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet"/>
+<script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: '#003d9b',
+        'primary-dark': '#0a2540',
+        'primary-mid': '#0052cc',
+        'on-primary': '#ffffff',
+        'surface': '#f7f9fb',
+        'surface-low': '#f2f4f6',
+        'surface-container': '#eceef0',
+        'on-surface': '#191c1e',
+        'on-surface-variant': '#434654',
+        'outline': '#737685',
+        'outline-variant': '#c3c6d6',
+        'error': '#ba1a1a',
+      },
+      fontFamily: { sans: ['Inter', 'sans-serif'] }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+body { font-family: 'Inter', sans-serif; }
+
+/* Step cards */
+.card { display: none; }
+.card.active { display: block; }
+
+/* Progress step states */
+.step-dot { width:32px; height:32px; border-radius:50%; background:#eceef0; border:1px solid #c3c6d6; color:#737685; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; transition:.25s; }
+.step-lbl { font-size:11px; font-weight:500; color:#737685; margin-top:5px; text-align:center; transition:.25s; }
+.step.active .step-dot { background:#003d9b; border-color:#003d9b; color:#fff; box-shadow:0 0 0 4px rgba(0,61,155,.12); }
+.step.active .step-lbl { color:#003d9b; font-weight:700; }
+.step.done .step-dot { background:#003d9b; border-color:#003d9b; color:#fff; }
+.step.done .step-lbl { color:#003d9b; font-weight:600; }
+.connector { flex:1; height:1px; background:#c3c6d6; margin:0 6px; margin-top:16px; transition:.25s; }
+.connector.done { background:#003d9b; }
+
+/* Alerts */
+.alert { display:none; }
+.alert.show { display:block; }
+
+/* Tables */
+.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+.data-table thead { background:#f2f4f6; position:sticky; top:0; z-index:1; }
+.data-table th { padding:10px 14px; text-align:left; font-weight:600; color:#434654; border-bottom:1px solid #c3c6d6; white-space:nowrap; }
+.data-table td { padding:9px 14px; border-bottom:1px solid #f0f4f8; white-space:nowrap; max-width:180px; overflow:hidden; text-overflow:ellipsis; }
+.data-table tr:hover td { background:#f7f9ff; }
+.data-table input[type=checkbox] { accent-color:#003d9b; width:15px; height:15px; cursor:pointer; }
+.data-table tr:last-child td { border-bottom:none; }
+
+/* Quill */
+.ql-toolbar.ql-snow { border:1px solid #c3c6d6 !important; border-radius:8px 8px 0 0 !important; background:#f2f4f6; padding:6px 10px; }
+.ql-container.ql-snow { border:1px solid #c3c6d6 !important; border-top:none !important; border-radius:0 0 8px 8px !important; }
+.ql-editor { min-height:200px; font-size:15px; line-height:1.65; }
+.ql-editor.ql-blank::before { color:#aab0bc; font-style:normal; }
+
+/* Spinner */
+.spinner { width:15px; height:15px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; display:inline-block; vertical-align:middle; margin-right:6px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* Send log */
+.log-ok { color:#166534; }
+.log-err { color:#991b1b; }
+.log-summary { color:#003d9b; font-weight:700; border-top:1px solid #c3c6d6; padding-top:6px; margin-top:4px; }
+
+/* No scrollbar */
+.no-scrollbar::-webkit-scrollbar { display:none; }
+.no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+</style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen">
+
+<!-- ─── Header ────────────────────────────────────────────────── -->
+<header class="fixed top-0 inset-x-0 z-50 h-16 bg-primary-dark flex items-center px-4 md:px-10 border-b border-white/10">
+  <div class="flex items-center gap-3">
+    <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center border border-white/20">
+      <span class="material-symbols-outlined text-white text-[20px]">forward_to_inbox</span>
+    </div>
+    <div>
+      <p class="text-white font-bold text-[18px] leading-none tracking-tight">Gilles Express</p>
+      <p class="text-white/55 text-[9px] mt-0.5 leading-none tracking-wide">by Léopold Forest</p>
+    </div>
+  </div>
+</header>
+
+<!-- ─── Main ──────────────────────────────────────────────────── -->
+<main class="pt-20 pb-36 px-4 max-w-2xl mx-auto w-full space-y-4">
+
+  <!-- Progress stepper -->
+  <div class="bg-white border border-outline-variant rounded-xl p-5 shadow-sm">
+    <div class="flex items-start px-1">
+      <div class="step flex flex-col items-center active" id="ps1">
+        <div class="step-dot">1</div>
+        <div class="step-lbl">Login</div>
+      </div>
+      <div class="connector" id="conn1"></div>
+      <div class="step flex flex-col items-center" id="ps2">
+        <div class="step-dot">2</div>
+        <div class="step-lbl">Upload</div>
+      </div>
+      <div class="connector" id="conn2"></div>
+      <div class="step flex flex-col items-center" id="ps3">
+        <div class="step-dot">3</div>
+        <div class="step-lbl">Select</div>
+      </div>
+      <div class="connector" id="conn3"></div>
+      <div class="step flex flex-col items-center" id="ps4">
+        <div class="step-dot">4</div>
+        <div class="step-lbl">Compose</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Step 1: Login ────────────────────────────────────────── -->
+  <div class="card active bg-white border border-outline-variant rounded-xl shadow-sm overflow-hidden" id="step1">
+    <div class="p-6 md:p-8">
+      <h2 class="text-[22px] font-bold text-primary tracking-tight mb-6">SMTP Connection</h2>
+      <div class="space-y-4">
+        <div class="grid grid-cols-4 gap-3">
+          <div class="col-span-3 space-y-1.5">
+            <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">SMTP Host</label>
+            <input id="smtp-host" type="text" value="smtp.linagora.com" placeholder="smtp.example.com"
+              class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+          </div>
+          <div class="col-span-1 space-y-1.5">
+            <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">Port</label>
+            <input id="smtp-port" type="number" value="465"
+              class="w-full px-3 py-2.5 border border-outline-variant rounded-lg text-sm text-on-surface text-center focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">Email</label>
+          <input id="smtp-user" type="email" placeholder="you@linagora.com"
+            class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">Password</label>
+          <div class="relative">
+            <input id="smtp-pass" type="password" placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm text-on-surface pr-10 focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+            <button onclick="togglePw()" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary transition-colors">
+              <span class="material-symbols-outlined text-[20px]" id="pw-icon">visibility</span>
+            </button>
+          </div>
+        </div>
+        <div class="pt-1">
+          <button id="btn-connect" onclick="connectSmtp()"
+            class="inline-flex items-center gap-2 bg-primary text-white font-semibold text-sm py-3 px-8 rounded-lg hover:bg-primary-mid active:scale-[.98] transition-all shadow-md">
+            Connect
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </button>
+        </div>
+        <div class="alert bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg" id="alert-connect-err"></div>
+        <div class="alert bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3 rounded-lg" id="alert-connect-ok">✅ SMTP connection verified! Proceeding…</div>
+      </div>
+      <div class="mt-8 pt-6 border-t border-outline-variant/40 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-primary/5 border border-primary/10 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-primary text-[18px]">verified_user</span>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-primary">Secure Protocol</p>
+          <p class="text-[11px] text-on-surface-variant mt-0.5">Credentials stay local. Never stored.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Step 2: Upload ────────────────────────────────────────── -->
+  <div class="card bg-white border border-outline-variant rounded-xl shadow-sm" id="step2">
+    <div class="p-6 md:p-8">
+      <h2 class="text-[22px] font-bold text-primary tracking-tight mb-6">Upload Contacts</h2>
+      <div id="dropzone"
+        class="border-2 border-dashed border-outline-variant rounded-xl p-10 text-center cursor-pointer transition-all hover:border-primary hover:bg-blue-50/40"
+        onclick="document.getElementById('file-input').click()"
+        ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+        <div class="flex flex-col items-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-primary/8 flex items-center justify-center">
+            <span class="material-symbols-outlined text-primary text-[26px]">upload_file</span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-on-surface">Drop your <span class="text-primary">.xlsx</span> or <span class="text-primary">.csv</span> here</p>
+            <p class="text-xs text-on-surface-variant mt-1">or click to browse</p>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="file-input" accept=".xlsx,.csv" class="hidden" onchange="onFileSelect(event)"/>
+      <div class="alert bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg mt-4" id="alert-upload-err"></div>
+      <div id="preview-area" style="display:none">
+        <div class="alert show bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3 rounded-lg mt-4" id="alert-upload-ok"></div>
+        <div class="mt-4 border border-outline-variant rounded-xl overflow-hidden max-h-72 overflow-y-auto" id="preview-table-wrap"></div>
+        <div class="mt-4 flex justify-end">
+          <button onclick="goToStep(3)" class="inline-flex items-center gap-2 bg-primary text-white font-semibold text-sm py-3 px-8 rounded-lg hover:bg-primary-mid transition-all shadow-md">
+            Continue <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Step 3: Select ────────────────────────────────────────── -->
+  <div class="card bg-white border border-outline-variant rounded-xl shadow-sm" id="step3">
+    <div class="p-6 md:p-8">
+      <h2 class="text-[22px] font-bold text-primary tracking-tight mb-4">Select Contacts</h2>
+      <div class="flex flex-wrap gap-2 items-center mb-4">
+        <button onclick="selectAll(true)" class="text-xs font-semibold text-primary border border-primary/25 bg-primary/5 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors">Select all</button>
+        <button onclick="selectAll(false)" class="text-xs font-semibold text-on-surface-variant border border-outline-variant px-3 py-1.5 rounded-lg hover:bg-surface-low transition-colors">Deselect all</button>
+        <input type="text" id="search-input" placeholder="Filter contacts…" oninput="filterContacts()"
+          class="flex-1 min-w-[150px] border border-outline-variant rounded-lg px-3 py-1.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all"/>
+        <span id="sel-count" class="text-xs font-bold text-primary bg-blue-50 border border-primary/20 px-3 py-1.5 rounded-full whitespace-nowrap">0 selected</span>
+      </div>
+      <div class="border border-outline-variant rounded-xl overflow-hidden max-h-80 overflow-y-auto" id="select-table-wrap"></div>
+      <div class="mt-5 flex justify-between">
+        <button onclick="goToStep(2)" class="inline-flex items-center gap-1.5 text-sm font-semibold text-on-surface-variant border border-outline-variant px-5 py-2.5 rounded-lg hover:bg-surface-low transition-colors">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span> Back
+        </button>
+        <button id="btn-to-compose" onclick="goToStep(4)" class="inline-flex items-center gap-1.5 bg-primary text-white font-semibold text-sm py-2.5 px-8 rounded-lg hover:bg-primary-mid transition-all shadow-md disabled:opacity-40 disabled:cursor-not-allowed">
+          Continue <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Step 4: Compose ───────────────────────────────────────── -->
+  <div class="card bg-white border border-outline-variant rounded-xl shadow-sm" id="step4">
+    <div class="p-6 md:p-8">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-[22px] font-bold text-primary tracking-tight">Compose Email</h2>
+        <span class="text-[10px] font-bold text-white uppercase tracking-tight px-2.5 py-1 rounded-full flex items-center gap-1"
+          style="background:linear-gradient(135deg,#0052cc,#0c56d0);box-shadow:0 2px 8px -1px rgba(0,82,204,.35)">
+          <span class="material-symbols-outlined text-[13px]">auto_awesome</span> Smart Mode
+        </span>
+      </div>
+      <div class="space-y-1.5 mb-4">
+        <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">Subject Line</label>
+        <input id="email-subject" type="text" placeholder="Bonjour {{prenom}} — {{sujet}}"
+          class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+      </div>
+      <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider block mb-1.5">Body</label>
+      <div id="editor-container"></div>
+      <!-- Placeholders -->
+      <div class="mt-4 bg-surface-low border border-outline-variant rounded-xl p-4">
+        <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3">Available Placeholders — click to insert</p>
+        <div class="flex flex-wrap gap-2 no-scrollbar" id="ph-tags"></div>
+      </div>
+      <!-- Desktop buttons -->
+      <div class="hidden md:flex mt-5 items-center justify-between">
+        <button onclick="goToStep(3)" class="inline-flex items-center gap-1.5 text-sm font-semibold text-on-surface-variant border border-outline-variant px-5 py-2.5 rounded-lg hover:bg-surface-low transition-colors">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span> Back
+        </button>
+        <div class="flex gap-2.5">
+          <button onclick="previewEmail()" class="inline-flex items-center gap-2 text-sm font-semibold text-on-surface border border-outline-variant px-5 py-2.5 rounded-lg hover:bg-surface-low transition-colors shadow-sm">
+            <span class="material-symbols-outlined text-[18px]">visibility</span> Preview
+          </button>
+          <button id="btn-send" onclick="confirmSend()"
+            class="inline-flex items-center gap-2 text-white font-semibold text-sm py-2.5 px-8 rounded-lg transition-all shadow-md"
+            style="background:linear-gradient(180deg,#003d9b,#002d72);box-shadow:0 4px 12px -2px rgba(0,61,155,.3)">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' 1">send</span>
+            Send <span id="send-count"></span> emails
+          </button>
+        </div>
+      </div>
+      <!-- Send log -->
+      <div id="send-log-area" style="display:none" class="mt-4">
+        <div id="send-log" class="border border-outline-variant rounded-xl max-h-64 overflow-y-auto p-4 bg-surface-low font-mono text-xs leading-relaxed space-y-0.5"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ─── Mobile floating action bar (Step 4) ──────────────────── -->
+<div id="mobile-fab" class="hidden fixed bottom-0 inset-x-0 z-40 px-4 pb-safe pt-3 pb-5 bg-white/85 backdrop-blur-xl border-t border-outline-variant/40">
+  <div class="flex gap-3 max-w-2xl mx-auto">
+    <button onclick="previewEmail()" class="flex-1 flex items-center justify-center gap-2 text-sm font-bold text-on-surface border border-outline-variant bg-white py-3.5 rounded-xl hover:bg-surface-low transition-all shadow-sm">
+      <span class="material-symbols-outlined text-[20px]">visibility</span> Preview
+    </button>
+    <button onclick="confirmSend()"
+      class="flex-[1.6] flex items-center justify-center gap-2 text-white font-bold text-sm py-3.5 rounded-xl transition-all"
+      style="background:linear-gradient(180deg,#003d9b,#002d72);box-shadow:0 4px 14px -2px rgba(0,61,155,.35)">
+      <span class="material-symbols-outlined text-[20px]" style="font-variation-settings:'FILL' 1">send</span>
+      Send <span id="send-count-m"></span> emails
+    </button>
+  </div>
+</div>
+
+<!-- ─── Preview modal ─────────────────────────────────────────── -->
+<div id="preview-modal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl w-full max-w-xl max-h-[82vh] flex flex-col shadow-2xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
+      <h3 class="font-bold text-primary text-sm">Email Preview</h3>
+      <button onclick="closePreview()" class="text-on-surface-variant hover:text-error text-2xl leading-none transition-colors">&times;</button>
+    </div>
+    <div class="p-5 overflow-y-auto flex-1">
+      <div class="border border-outline-variant rounded-xl overflow-hidden">
+        <div id="preview-subject" class="bg-surface-low px-4 py-2.5 text-sm font-semibold border-b border-outline-variant text-on-surface"></div>
+        <iframe id="preview-iframe" sandbox="allow-same-origin" class="w-full h-72 border-none"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Confirm dialog ────────────────────────────────────────── -->
+<div id="confirm-overlay" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+    <div class="w-12 h-12 rounded-full bg-primary/8 flex items-center justify-center mx-auto mb-4">
+      <span class="material-symbols-outlined text-primary text-[24px]" style="font-variation-settings:'FILL' 1">send</span>
+    </div>
+    <h3 class="text-lg font-bold text-primary mb-2">Ready to send?</h3>
+    <p id="confirm-msg" class="text-sm text-on-surface-variant mb-6 leading-relaxed"></p>
+    <div class="flex gap-3">
+      <button onclick="closeConfirm()" class="flex-1 text-sm font-semibold text-on-surface border border-outline-variant py-2.5 rounded-lg hover:bg-surface-low transition-colors">Cancel</button>
+      <button id="btn-confirm-send" onclick="startSend()" class="flex-1 text-sm font-semibold text-white bg-error py-2.5 rounded-lg hover:bg-red-700 transition-colors">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────
+const state = {
+  smtp: {},
+  contacts: [],
+  columns: [],
+  emailCol: '',
+  selectedRows: new Set(),
+  filteredIndices: [],
+};
+
+// ─── Step navigation ──────────────────────────────────────────────
+function goToStep(n) {
+  if (n === 3) renderSelectTable();
+  if (n === 4) renderPlaceholders();
+
+  [1,2,3,4].forEach(i => {
+    document.getElementById(`step${i}`).classList.toggle('active', i === n);
+    const ps = document.getElementById(`ps${i}`);
+    ps.classList.remove('active','done');
+    if (i < n) ps.classList.add('done');
+    if (i === n) ps.classList.add('active');
+    if (i < 4) {
+      const conn = document.getElementById(`conn${i}`);
+      conn.classList.toggle('done', i < n);
+    }
+  });
+
+  // Show/hide mobile FAB on step 4
+  document.getElementById('mobile-fab').classList.toggle('hidden', n !== 4);
+  window.scrollTo(0, 0);
+}
+
+// ─── Step 1: SMTP ─────────────────────────────────────────────────
+function togglePw() {
+  const inp = document.getElementById('smtp-pass');
+  const icon = document.getElementById('pw-icon');
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  icon.textContent = show ? 'visibility_off' : 'visibility';
+}
+
+async function connectSmtp() {
+  const btn = document.getElementById('btn-connect');
+  const errEl = document.getElementById('alert-connect-err');
+  const okEl  = document.getElementById('alert-connect-ok');
+  errEl.classList.remove('show');
+  okEl.classList.remove('show');
+
+  state.smtp = {
+    host: document.getElementById('smtp-host').value.trim(),
+    port: document.getElementById('smtp-port').value.trim(),
+    user: document.getElementById('smtp-user').value.trim(),
+    pass: document.getElementById('smtp-pass').value,
+  };
+
+  if (!state.smtp.host || !state.smtp.port || !state.smtp.user || !state.smtp.pass) {
+    errEl.textContent = 'Please fill in all fields.';
+    errEl.classList.add('show');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Connecting…';
+
+  try {
+    const res  = await fetch('/verify-smtp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state.smtp),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      okEl.classList.add('show');
+      setTimeout(() => goToStep(2), 900);
+    } else {
+      errEl.textContent = '❌ ' + data.error;
+      errEl.classList.add('show');
+    }
+  } catch {
+    errEl.textContent = '❌ Could not reach server. Is node server.js running?';
+    errEl.classList.add('show');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = 'Connect <span class="material-symbols-outlined text-[18px]">arrow_forward</span>';
+}
+
+document.getElementById('smtp-pass').addEventListener('keydown', e => { if (e.key === 'Enter') connectSmtp(); });
+
+// ─── Step 2: Upload ───────────────────────────────────────────────
+function onDragOver(e)  { e.preventDefault(); document.getElementById('dropzone').classList.add('!border-primary','!bg-blue-50'); }
+function onDragLeave()  { document.getElementById('dropzone').classList.remove('!border-primary','!bg-blue-50'); }
+function onDrop(e)      { e.preventDefault(); onDragLeave(); processFile(e.dataTransfer.files[0]); }
+function onFileSelect(e){ processFile(e.target.files[0]); }
+
+function processFile(file) {
+  const errEl = document.getElementById('alert-upload-err');
+  errEl.classList.remove('show');
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  if (!name.endsWith('.xlsx') && !name.endsWith('.csv')) {
+    errEl.textContent = 'Please upload a .xlsx or .csv file.';
+    errEl.classList.add('show');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      if (!rows.length) { errEl.textContent = 'The file appears to be empty.'; errEl.classList.add('show'); return; }
+      state.columns  = Object.keys(rows[0]);
+      state.emailCol = state.columns.find(c => c.toLowerCase() === 'email')
+        || state.columns.find(c => rows.some(r => String(r[c] ?? '').includes('@')));
+      if (!state.emailCol) {
+        errEl.textContent = 'Could not detect an email column. Make sure at least one column contains addresses with @.';
+        errEl.classList.add('show');
+        return;
+      }
+      state.contacts    = rows.map(r => ({ ...r, _email: r[state.emailCol] }));
+      state.selectedRows = new Set(state.contacts.map((_, i) => i));
+      renderPreviewTable();
+      document.getElementById('alert-upload-ok').textContent =
+        `✅ ${rows.length} contact(s) loaded from "${file.name}". Email column: "${state.emailCol}".`;
+      document.getElementById('preview-area').style.display = 'block';
+    } catch (err) {
+      errEl.textContent = 'Failed to parse file: ' + err.message;
+      errEl.classList.add('show');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderPreviewTable() {
+  const cols = state.columns;
+  let h = '<table class="data-table"><thead><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+  state.contacts.slice(0, 50).forEach(row => {
+    h += '<tr>' + cols.map(c => `<td>${esc(String(row[c] ?? ''))}</td>`).join('') + '</tr>';
+  });
+  if (state.contacts.length > 50) h += `<tr><td colspan="${cols.length}" style="text-align:center;color:#737685;padding:8px">… and ${state.contacts.length - 50} more rows</td></tr>`;
+  h += '</tbody></table>';
+  document.getElementById('preview-table-wrap').innerHTML = h;
+}
+
+// ─── Step 3: Select ───────────────────────────────────────────────
+function renderSelectTable() {
+  const search = (document.getElementById('search-input').value || '').toLowerCase();
+  const cols   = state.columns;
+  state.filteredIndices = state.contacts
+    .map((row, i) => ({ row, i }))
+    .filter(({ row }) => !search || cols.some(c => String(row[c] ?? '').toLowerCase().includes(search)))
+    .map(({ i }) => i);
+
+  let h = '<table class="data-table"><thead><tr><th><input type="checkbox" id="check-all" onchange="toggleAll(this)"/></th>'
+    + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+  state.filteredIndices.forEach(i => {
+    const row = state.contacts[i];
+    const chk = state.selectedRows.has(i) ? 'checked' : '';
+    h += `<tr><td><input type="checkbox" data-idx="${i}" ${chk} onchange="toggleRow(this)"/></td>`
+      + cols.map(c => `<td>${esc(String(row[c] ?? ''))}</td>`).join('') + '</tr>';
+  });
+  h += '</tbody></table>';
+  document.getElementById('select-table-wrap').innerHTML = h;
+  updateSelCount();
+  syncCheckAll();
+}
+
+function filterContacts() { renderSelectTable(); }
+
+function toggleRow(cb) {
+  const i = parseInt(cb.dataset.idx);
+  cb.checked ? state.selectedRows.add(i) : state.selectedRows.delete(i);
+  updateSelCount(); syncCheckAll();
+}
+
+function toggleAll(cb) {
+  state.filteredIndices.forEach(i => cb.checked ? state.selectedRows.add(i) : state.selectedRows.delete(i));
+  renderSelectTable();
+}
+
+function selectAll(val) {
+  state.contacts.forEach((_, i) => val ? state.selectedRows.add(i) : state.selectedRows.delete(i));
+  renderSelectTable();
+}
+
+function syncCheckAll() {
+  const ca = document.getElementById('check-all');
+  if (!ca) return;
+  const vis = state.filteredIndices;
+  ca.checked = vis.length > 0 && vis.every(i => state.selectedRows.has(i));
+  ca.indeterminate = !ca.checked && vis.some(i => state.selectedRows.has(i));
+}
+
+function updateSelCount() {
+  const n = state.selectedRows.size;
+  document.getElementById('sel-count').textContent = `${n} selected`;
+  ['send-count','send-count-m'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = n;
+  });
+  document.getElementById('btn-to-compose').disabled = n === 0;
+}
+
+// ─── Step 4: Compose ──────────────────────────────────────────────
+let quill;
+window.addEventListener('DOMContentLoaded', () => {
+  quill = new Quill('#editor-container', {
+    theme: 'snow',
+    modules: {
+      toolbar: [
+        ['bold','italic','underline'],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        ['link'],
+        ['clean'],
+      ],
+    },
+    placeholder: 'Write your message here…',
+  });
+});
+
+function detectNameCol() {
+  const p = ['prenom','prénom','firstname','first_name','forename','name','nom'];
+  return state.columns.find(c => p.includes(c.toLowerCase()))
+    || state.columns.find(c => c !== state.emailCol) || '';
+}
+
+function detectCompanyCol() {
+  const p = ['company','entreprise','société','societe','organization','organisation','org','compte'];
+  return state.columns.find(c => p.includes(c.toLowerCase())) || '';
+}
+
+function renderPlaceholders() {
+  document.getElementById('ph-tags').innerHTML = state.columns.map(c =>
+    `<button onclick="insertPlaceholder('${esc(c)}')"
+      class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-primary/15 bg-blue-50/60 text-primary font-mono text-xs font-semibold hover:bg-primary hover:text-white transition-all">
+      <span class="material-symbols-outlined text-[13px]">add</span>{{${esc(c)}}}
+    </button>`
+  ).join('');
+
+  if (!quill.getText().trim()) {
+    const nameCol    = detectNameCol();
+    const companyCol = detectCompanyCol();
+    const greeting   = nameCol && companyCol
+      ? `<p>Bonjour {{${nameCol}}} de {{${companyCol}}},</p><p><br></p>`
+      : nameCol
+      ? `<p>Bonjour {{${nameCol}}},</p><p><br></p>`
+      : '';
+    if (greeting) {
+      quill.setText('');
+      quill.clipboard.dangerouslyPasteHTML(0, greeting);
+      quill.setSelection(quill.getLength());
+    }
+  }
+}
+
+function insertPlaceholder(col) {
+  const range = quill.getSelection(true);
+  quill.insertText(range.index, `{{${col}}}`);
+  quill.setSelection(range.index + col.length + 4);
+}
+
+// ─── Preview ──────────────────────────────────────────────────────
+function applyPlaceholders(template, contact) {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    const match = Object.keys(contact).find(k => k.toLowerCase() === key.toLowerCase());
+    return match !== undefined ? String(contact[match]) : `{{${key}}}`;
+  });
+}
+
+function previewEmail() {
+  const sel = [...state.selectedRows];
+  if (!sel.length) { alert('No contacts selected.'); return; }
+  const contact = state.contacts[sel[0]];
+  const subject = applyPlaceholders(document.getElementById('email-subject').value, contact);
+  const html    = applyPlaceholders(quill.root.innerHTML, contact);
+  document.getElementById('preview-subject').textContent = 'Subject: ' + subject;
+  document.getElementById('preview-iframe').srcdoc =
+    `<style>body{font-family:Arial,sans-serif;padding:16px 20px;color:#191c1e;font-size:15px;line-height:1.6}</style>${html}`;
+  document.getElementById('preview-modal').classList.remove('hidden');
+}
+
+function closePreview() { document.getElementById('preview-modal').classList.add('hidden'); }
+
+// ─── Send ─────────────────────────────────────────────────────────
+function confirmSend() {
+  const n = state.selectedRows.size;
+  if (!n) { alert('No contacts selected.'); return; }
+  if (!document.getElementById('email-subject').value.trim()) { alert('Please enter a subject.'); return; }
+  if (!quill.getText().trim()) { alert('Please write an email body.'); return; }
+  document.getElementById('confirm-msg').textContent =
+    `You are about to send ${n} personalised email${n > 1 ? 's' : ''}. This cannot be undone.`;
+  document.getElementById('confirm-overlay').classList.remove('hidden');
+}
+
+function closeConfirm() { document.getElementById('confirm-overlay').classList.add('hidden'); }
+
+async function startSend() {
+  closeConfirm();
+  const btn = document.getElementById('btn-send');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Sending…';
+
+  const logArea = document.getElementById('send-log-area');
+  const log     = document.getElementById('send-log');
+  logArea.style.display = 'block';
+  log.innerHTML = '';
+
+  const contacts = [...state.selectedRows].map(i => state.contacts[i]);
+  const subject  = document.getElementById('email-subject').value;
+  const html     = quill.root.innerHTML;
+
+  try {
+    const res     = await fetch('/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...state.smtp, contacts, subject, html }),
+    });
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer    = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const msg = JSON.parse(line);
+          if (msg.done) {
+            log.innerHTML += `<div class="log-summary">📊 Summary: ${msg.sent} sent, ${msg.failed} failed (${msg.total} total)</div>`;
+          } else {
+            const cls  = msg.ok ? 'log-ok' : 'log-err';
+            const icon = msg.ok ? '✅' : '❌';
+            log.innerHTML += `<div class="${cls}">${icon} [${msg.index+1}/${msg.total}] ${esc(msg.email)}${msg.error ? ' — '+esc(msg.error) : ''}</div>`;
+          }
+          log.scrollTop = log.scrollHeight;
+        } catch {}
+      }
+    }
+  } catch (e) {
+    log.innerHTML += `<div class="log-err">❌ Network error: ${esc(e.message)}</div>`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' 1">send</span> Send <span id="send-count">${state.selectedRows.size}</span> emails`;
+}
+
+// ─── Utils ────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Close modals on backdrop click
+document.getElementById('preview-modal').addEventListener('click', function(e) { if (e.target===this) closePreview(); });
+document.getElementById('confirm-overlay').addEventListener('click', function(e) { if (e.target===this) closeConfirm(); });
+</script>
+</body>
+</html>
