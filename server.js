@@ -30,10 +30,15 @@ app.post('/verify-smtp', async (req, res) => {
 });
 
 app.post('/send', (req, res) => {
-  const { host, port, user, pass, contacts, subject, html } = req.body;
+  const { host, port, user, pass, contacts, subject, html, attachments, cc } = req.body;
   if (!host || !port || !user || !pass || !contacts?.length || !subject || !html) {
     return res.status(400).json({ error: 'Missing required fields.' });
   }
+  const parsedAttachments = (attachments || []).map(a => ({
+    filename: a.filename,
+    content: Buffer.from(a.content, 'base64'),
+    contentType: a.contentType || 'application/octet-stream',
+  }));
 
   const transporter = nodemailer.createTransport({
     host,
@@ -65,8 +70,10 @@ app.post('/send', (req, res) => {
         await transporter.sendMail({
           from: user,
           to: contact._email,
+          ...(cc && { cc }),
           subject: resolvedSubject,
           html: resolvedHtml,
+          attachments: parsedAttachments,
         });
         sent++;
         res.write(JSON.stringify({ index: i, email: contact._email, ok: true, sent, failed, total: contacts.length }) + '\n');
@@ -86,8 +93,8 @@ app.post('/send', (req, res) => {
 });
 
 if (require.main === module) {
-  const PORT = 3000;
-  app.listen(PORT, () => {
+  const PORT = parseInt(process.env.PORT, 10) || 3000;
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`✅  Linagora Mail Merge running at http://localhost:${PORT}`);
   });
 }

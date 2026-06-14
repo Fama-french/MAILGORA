@@ -64,11 +64,19 @@ body { font-family: 'Inter', sans-serif; }
 .data-table input[type=checkbox] { accent-color:#003d9b; width:15px; height:15px; cursor:pointer; }
 .data-table tr:last-child td { border-bottom:none; }
 
-/* Quill */
+/* Quill body */
 .ql-toolbar.ql-snow { border:1px solid #c3c6d6 !important; border-radius:8px 8px 0 0 !important; background:#f2f4f6; padding:6px 10px; }
 .ql-container.ql-snow { border:1px solid #c3c6d6 !important; border-top:none !important; border-radius:0 0 8px 8px !important; }
 .ql-editor { min-height:200px; font-size:15px; line-height:1.65; }
 .ql-editor.ql-blank::before { color:#aab0bc; font-style:normal; }
+
+/* Quill signature (smaller) */
+#sig-editor-container .ql-editor { min-height:80px; font-size:14px; }
+#sig-editor-container .ql-editor img { max-width:100%; cursor:pointer; display:inline-block; }
+#sig-editor-container .ql-editor img.img-sel { outline:2px solid #003d9b; outline-offset:2px; border-radius:2px; }
+.img-rtbar { position:fixed; z-index:9999; background:#fff; border:1px solid #c3c6d6; border-radius:8px; padding:5px 9px; display:flex; align-items:center; gap:5px; box-shadow:0 4px 16px rgba(0,0,0,.14); flex-wrap:wrap; }
+.img-rb { font-size:11px; font-weight:600; border:1px solid #c3c6d6; border-radius:5px; padding:2px 7px; background:#f2f4f6; color:#434654; cursor:pointer; white-space:nowrap; }
+.img-rb:hover { background:#e8eaf0; }
 
 /* Spinner */
 .spinner { width:15px; height:15px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; display:inline-block; vertical-align:middle; margin-right:6px; }
@@ -246,9 +254,16 @@ body { font-family: 'Inter', sans-serif; }
           <span class="material-symbols-outlined text-[13px]">auto_awesome</span> Smart Mode
         </span>
       </div>
-      <div class="space-y-1.5 mb-4">
+      <div class="space-y-1.5 mb-3">
         <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">Subject Line</label>
         <input id="email-subject" type="text" placeholder="Bonjour {{prenom}} — {{sujet}}"
+          class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
+      </div>
+      <div class="space-y-1.5 mb-4">
+        <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider">CC
+          <span class="normal-case font-normal text-on-surface-variant ml-1">(optionnel — séparé par des virgules)</span>
+        </label>
+        <input id="email-cc" type="text" placeholder="colleague@linagora.com, manager@linagora.com"
           class="w-full px-3.5 py-2.5 border border-outline-variant rounded-lg text-sm focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all shadow-sm"/>
       </div>
       <label class="text-[11px] font-semibold text-primary/80 uppercase tracking-wider block mb-1.5">Body</label>
@@ -258,6 +273,48 @@ body { font-family: 'Inter', sans-serif; }
         <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3">Available Placeholders — click to insert</p>
         <div class="flex flex-wrap gap-2 no-scrollbar" id="ph-tags"></div>
       </div>
+
+      <!-- ── Signature ─────────────────────────────────────────── -->
+      <div class="mt-4 bg-surface-low border border-outline-variant rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Signature</p>
+            <span id="sig-saved-badge" class="hidden text-[10px] font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">✓ Sauvegardée</span>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <span class="text-xs text-on-surface-variant">Activer</span>
+            <div class="relative">
+              <input type="checkbox" id="sig-toggle" class="sr-only peer" onchange="toggleSig()">
+              <div class="w-9 h-5 bg-outline-variant rounded-full peer-checked:bg-primary transition-colors"></div>
+              <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4"></div>
+            </div>
+          </label>
+        </div>
+        <div id="sig-section" style="display:none">
+          <div id="sig-editor-container"></div>
+          <div class="flex items-center justify-between mt-2">
+            <span id="sig-autosave-hint" class="text-[10px] text-on-surface-variant">Sauvegarde automatique activée.</span>
+            <button onclick="clearSavedSig()" class="text-[10px] text-on-surface-variant hover:text-error transition-colors">Effacer la signature sauvegardée</button>
+          </div>
+        </div>
+        <p id="sig-placeholder-hint" class="text-xs text-on-surface-variant">Activez pour ajouter une signature à tous vos emails.</p>
+      </div>
+
+      <!-- ── Pièces jointes ────────────────────────────────────── -->
+      <div class="mt-4 bg-surface-low border border-outline-variant rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Pièces jointes</p>
+          <button type="button" onclick="document.getElementById('attach-input').click()"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary border border-primary/25 bg-white px-3 py-1.5 rounded-lg hover:bg-primary/5 transition-colors shadow-sm">
+            <span class="material-symbols-outlined text-[14px]">attach_file</span> Ajouter un fichier
+          </button>
+        </div>
+        <input type="file" id="attach-input" multiple class="hidden" onchange="onAttachSelect(event)">
+        <div id="attach-list">
+          <p class="text-xs text-on-surface-variant">Aucune pièce jointe. Les fichiers seront envoyés à tous les destinataires.</p>
+        </div>
+      </div>
+
       <!-- Desktop buttons -->
       <div class="hidden md:flex mt-5 items-center justify-between">
         <button onclick="goToStep(3)" class="inline-flex items-center gap-1.5 text-sm font-semibold text-on-surface-variant border border-outline-variant px-5 py-2.5 rounded-lg hover:bg-surface-low transition-colors">
@@ -331,6 +388,29 @@ body { font-family: 'Inter', sans-serif; }
 </div>
 
 <script>
+// Allow style attribute on images inside Quill editors
+(function () {
+  const ImageBlot = Quill.import('formats/image');
+  class StyledImage extends ImageBlot {
+    static formats(node) {
+      const fmts = super.formats(node);
+      if (node.hasAttribute('style'))  fmts.style  = node.getAttribute('style');
+      if (node.hasAttribute('width'))  fmts.width  = node.getAttribute('width');
+      if (node.hasAttribute('height')) fmts.height = node.getAttribute('height');
+      return fmts;
+    }
+    format(name, value) {
+      if (['style','width','height'].includes(name)) {
+        if (value) this.domNode.setAttribute(name, value);
+        else       this.domNode.removeAttribute(name);
+      } else super.format(name, value);
+    }
+  }
+  StyledImage.blotName = 'image';
+  StyledImage.tagName  = 'IMG';
+  Quill.register(StyledImage, true);
+})();
+
 // ─── State ────────────────────────────────────────────────────────
 const state = {
   smtp: {},
@@ -339,12 +419,13 @@ const state = {
   emailCol: '',
   selectedRows: new Set(),
   filteredIndices: [],
+  attachments: [],
 };
 
 // ─── Step navigation ──────────────────────────────────────────────
 function goToStep(n) {
   if (n === 3) renderSelectTable();
-  if (n === 4) renderPlaceholders();
+  if (n === 4) { renderPlaceholders(); renderAttachList(); maybeAutoloadSig(); }
 
   [1,2,3,4].forEach(i => {
     document.getElementById(`step${i}`).classList.toggle('active', i === n);
@@ -536,6 +617,8 @@ function updateSelCount() {
 
 // ─── Step 4: Compose ──────────────────────────────────────────────
 let quill;
+let sigQuill;
+
 window.addEventListener('DOMContentLoaded', () => {
   quill = new Quill('#editor-container', {
     theme: 'snow',
@@ -551,6 +634,211 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+const SIG_KEY = 'gillesexpress_sig_v1';
+let sigSaveTimer = null;
+
+function toggleSig() {
+  const show = document.getElementById('sig-toggle').checked;
+  document.getElementById('sig-section').style.display = show ? 'block' : 'none';
+  document.getElementById('sig-placeholder-hint').style.display = show ? 'none' : 'block';
+  if (!show) { hideImgResizer(); return; }
+  if (!sigQuill) {
+    sigQuill = new Quill('#sig-editor-container', {
+      theme: 'snow',
+      modules: {
+        toolbar: [
+          ['bold','italic','underline'],
+          ['link'],
+          [{ color: [] }],
+          ['image'],
+          ['clean'],
+        ],
+      },
+      placeholder: 'Votre signature…',
+    });
+    sigQuill.getModule('toolbar').addHandler('image', sigImageHandler);
+    sigQuill.root.addEventListener('click', e => {
+      if (e.target.tagName === 'IMG') showImgResizer(e.target);
+      else hideImgResizer();
+    });
+    // Auto-save on change (debounced 800ms)
+    sigQuill.on('text-change', () => {
+      clearTimeout(sigSaveTimer);
+      sigSaveTimer = setTimeout(() => {
+        const html = sigQuill.root.innerHTML;
+        if (html && html !== '<p><br></p>') {
+          localStorage.setItem(SIG_KEY, html);
+          updateSigBadge();
+        }
+      }, 800);
+    });
+  }
+  // Load saved signature into editor if it's empty
+  const saved = localStorage.getItem(SIG_KEY);
+  if (saved && sigQuill.getText().trim() === '') {
+    sigQuill.root.innerHTML = saved;
+    sigQuill.setSelection(sigQuill.getLength());
+  }
+  updateSigBadge();
+}
+
+function updateSigBadge() {
+  const badge = document.getElementById('sig-saved-badge');
+  if (!badge) return;
+  badge.classList.toggle('hidden', !localStorage.getItem(SIG_KEY));
+}
+
+function clearSavedSig() {
+  localStorage.removeItem(SIG_KEY);
+  updateSigBadge();
+  if (sigQuill) { sigQuill.setText(''); }
+}
+
+function maybeAutoloadSig() {
+  updateSigBadge();
+  const saved = localStorage.getItem(SIG_KEY);
+  if (saved && !document.getElementById('sig-toggle').checked) {
+    document.getElementById('sig-toggle').checked = true;
+    toggleSig();
+  }
+}
+
+// ─── Signature image helpers ──────────────────────────────────────
+function sigImageHandler() {
+  const input = document.createElement('input');
+  input.setAttribute('type', 'file');
+  input.setAttribute('accept', 'image/*');
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const range = sigQuill.getSelection(true);
+      sigQuill.insertEmbed(range.index, 'image', e.target.result);
+      // Default to a reasonable display width
+      setTimeout(() => {
+        const imgs = sigQuill.root.querySelectorAll('img');
+        const img = imgs[imgs.length - 1];
+        if (img && !img.style.width) img.style.width = '200px';
+      }, 50);
+      sigQuill.setSelection(range.index + 1);
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+
+let resizeImg = null;
+
+function showImgResizer(img) {
+  hideImgResizer();
+  resizeImg = img;
+  img.classList.add('img-sel');
+  const rect = img.getBoundingClientRect();
+  const bar = document.createElement('div');
+  bar.id = 'img-rtbar';
+  bar.className = 'img-rtbar';
+  bar.innerHTML = `
+    <span style="font-size:10px;font-weight:700;color:#737685;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">Taille&nbsp;:</span>
+    <button class="img-rb" onclick="applyImgW('80px')">S</button>
+    <button class="img-rb" onclick="applyImgW('150px')">M</button>
+    <button class="img-rb" onclick="applyImgW('250px')">L</button>
+    <button class="img-rb" onclick="applyImgW('100%')">Pleine largeur</button>
+    <input id="img-wpx" type="number" min="20" max="800" placeholder="px"
+      value="${parseInt(img.style.width)||''}"
+      style="width:54px;border:1px solid #c3c6d6;border-radius:5px;padding:2px 6px;font-size:12px;outline:none;text-align:center"
+      onkeydown="if(event.key==='Enter')applyImgW(this.value+'px')"/>
+    <button class="img-rb" style="background:#003d9b;color:#fff;border-color:#003d9b"
+      onclick="applyImgW(document.getElementById('img-wpx').value+'px')">OK</button>
+    <button onclick="hideImgResizer()" style="font-size:15px;color:#737685;background:none;border:none;cursor:pointer;margin-left:2px;line-height:1">✕</button>
+  `;
+  bar.style.top  = Math.max(4, rect.top - 50) + 'px';
+  bar.style.left = rect.left + 'px';
+  document.body.appendChild(bar);
+}
+
+function hideImgResizer() {
+  if (resizeImg) { resizeImg.classList.remove('img-sel'); resizeImg = null; }
+  const bar = document.getElementById('img-rtbar');
+  if (bar) bar.remove();
+}
+
+function applyImgW(w) {
+  if (!resizeImg || !w || w === 'px' || w === 'undefinedpx' || w === 'nullpx') return;
+  resizeImg.style.width  = w;
+  resizeImg.style.height = 'auto';
+  // Persist via Quill's delta so Quill doesn't strip the style on next render
+  const blot = Quill.find(resizeImg);
+  if (blot && sigQuill) {
+    const idx = sigQuill.getIndex(blot);
+    sigQuill.formatText(idx, 1, 'style', `width:${w};height:auto`);
+  }
+  const bar = document.getElementById('img-rtbar');
+  if (bar) {
+    const rect = resizeImg.getBoundingClientRect();
+    bar.style.top  = Math.max(4, rect.top - 50) + 'px';
+    bar.style.left = rect.left + 'px';
+  }
+}
+
+// Dismiss resizer when clicking outside
+document.addEventListener('click', function(e) {
+  const bar = document.getElementById('img-rtbar');
+  if (bar && !bar.contains(e.target) && e.target !== resizeImg) hideImgResizer();
+});
+
+// ─── Attachments ──────────────────────────────────────────────────
+function onAttachSelect(e) {
+  Array.from(e.target.files).forEach(f => {
+    if (!state.attachments.find(a => a.name === f.name && a.size === f.size)) {
+      state.attachments.push(f);
+    }
+  });
+  e.target.value = '';
+  renderAttachList();
+}
+
+function removeAttachment(i) {
+  state.attachments.splice(i, 1);
+  renderAttachList();
+}
+
+function renderAttachList() {
+  const el = document.getElementById('attach-list');
+  if (!state.attachments.length) {
+    el.innerHTML = '<p class="text-xs text-on-surface-variant">Aucune pièce jointe. Les fichiers seront envoyés à tous les destinataires.</p>';
+    return;
+  }
+  el.innerHTML = state.attachments.map((f, i) =>
+    `<div class="flex items-center justify-between bg-white border border-outline-variant rounded-lg px-3 py-2 mb-1.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="material-symbols-outlined text-[16px] text-primary shrink-0">description</span>
+        <span class="text-xs font-medium text-on-surface truncate">${esc(f.name)}</span>
+        <span class="text-[10px] text-on-surface-variant shrink-0">${formatBytes(f.size)}</span>
+      </div>
+      <button onclick="removeAttachment(${i})" class="text-on-surface-variant hover:text-error transition-colors ml-2 shrink-0">
+        <span class="material-symbols-outlined text-[16px]">close</span>
+      </button>
+    </div>`
+  ).join('');
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+async function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ─── Placeholders ─────────────────────────────────────────────────
 function detectNameCol() {
   const p = ['prenom','prénom','firstname','first_name','forename','name','nom'];
   return state.columns.find(c => p.includes(c.toLowerCase()))
@@ -600,12 +888,20 @@ function applyPlaceholders(template, contact) {
   });
 }
 
+function buildFullHtml(bodyHtml) {
+  const sigEnabled = document.getElementById('sig-toggle').checked;
+  if (!sigEnabled || !sigQuill) return bodyHtml;
+  const sigHtml = sigQuill.root.innerHTML;
+  if (!sigHtml || sigHtml === '<p><br></p>') return bodyHtml;
+  return bodyHtml + '<br><hr style="margin:20px 0;border:none;border-top:1px solid #ddd"><br>' + sigHtml;
+}
+
 function previewEmail() {
   const sel = [...state.selectedRows];
   if (!sel.length) { alert('No contacts selected.'); return; }
   const contact = state.contacts[sel[0]];
   const subject = applyPlaceholders(document.getElementById('email-subject').value, contact);
-  const html    = applyPlaceholders(quill.root.innerHTML, contact);
+  const html    = applyPlaceholders(buildFullHtml(quill.root.innerHTML), contact);
   document.getElementById('preview-subject').textContent = 'Subject: ' + subject;
   document.getElementById('preview-iframe').srcdoc =
     `<style>body{font-family:Arial,sans-serif;padding:16px 20px;color:#191c1e;font-size:15px;line-height:1.6}</style>${html}`;
@@ -620,8 +916,10 @@ function confirmSend() {
   if (!n) { alert('No contacts selected.'); return; }
   if (!document.getElementById('email-subject').value.trim()) { alert('Please enter a subject.'); return; }
   if (!quill.getText().trim()) { alert('Please write an email body.'); return; }
+  const attachInfo = state.attachments.length
+    ? ` avec ${state.attachments.length} pièce(s) jointe(s)` : '';
   document.getElementById('confirm-msg').textContent =
-    `You are about to send ${n} personalised email${n > 1 ? 's' : ''}. This cannot be undone.`;
+    `You are about to send ${n} personalised email${n > 1 ? 's' : ''}${attachInfo}. This cannot be undone.`;
   document.getElementById('confirm-overlay').classList.remove('hidden');
 }
 
@@ -640,13 +938,30 @@ async function startSend() {
 
   const contacts = [...state.selectedRows].map(i => state.contacts[i]);
   const subject  = document.getElementById('email-subject').value;
-  const html     = quill.root.innerHTML;
+  const cc       = document.getElementById('email-cc').value.trim();
+  const html     = buildFullHtml(quill.root.innerHTML);
+
+  // Encode attachments as base64
+  let attachments = [];
+  try {
+    attachments = await Promise.all(state.attachments.map(async f => ({
+      filename: f.name,
+      content: await readFileAsBase64(f),
+      encoding: 'base64',
+      contentType: f.type || 'application/octet-stream',
+    })));
+  } catch (e) {
+    log.innerHTML += `<div class="log-err">❌ Failed to read attachment: ${esc(e.message)}</div>`;
+    btn.disabled = false;
+    btn.innerHTML = `<span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' 1">send</span> Send <span id="send-count">${state.selectedRows.size}</span> emails`;
+    return;
+  }
 
   try {
     const res     = await fetch('/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...state.smtp, contacts, subject, html }),
+      body: JSON.stringify({ ...state.smtp, contacts, subject, cc, html, attachments }),
     });
     const reader  = res.body.getReader();
     const decoder = new TextDecoder();
